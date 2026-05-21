@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#FF7A59">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Shape Friends — Colors & Shapes</title>
+
+<!-- PWA manifest embedded as a data URI so this stays a single file. -->
+<link rel="manifest" href='data:application/manifest+json,{"name":"Shape Friends","short_name":"Shapes","start_url":"./","display":"standalone","orientation":"portrait","background_color":"%23FFF6E9","theme_color":"%23FF7A59","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 512 512%27%3E%3Crect width=%27512%27 height=%27512%27 rx=%27110%27 fill=%27%23FF7A59%27/%3E%3Ccircle cx=%27180%27 cy=%27200%27 r=%2770%27 fill=%27%23FFD23F%27/%3E%3Crect x=%27270%27 y=%27135%27 width=%27130%27 height=%27130%27 rx=%2724%27 fill=%27%234ECDC4%27/%3E%3Cpolygon points=%27256,290 360,440 152,440%27 fill=%27%23FF6B9D%27/%3E%3C/svg%3E","sizes":"512x512","type":"image/svg+xml","purpose":"any"}]}'>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Fredoka:wght@500;600;700&display=swap');
+
+  :root {
+    --bg: #FFF6E9;
+    --bg-2: #FFE9CF;
+    --ink: #41331E;
+    --pop: #FF7A59;
+    --pop-2: #FF6B9D;
+    --good: #4ECDC4;
+    --sun: #FFD23F;
+
+    --c-red:    #FF5E5B;
+    --c-blue:   #3D8BFD;
+    --c-green:  #43C66B;
+    --c-yellow: #FFC93C;
+    --c-purple: #9B6BFF;
+    --c-orange: #FF8C42;
+
+    --shadow: 0 8px 0 rgba(0,0,0,0.12);
+    --shadow-soft: 0 12px 30px rgba(0,0,0,0.10);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+  html, body {
+    height:100%;
+    overflow:hidden;
+    font-family:'Fredoka', sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(circle at 15% 12%, rgba(255,210,63,0.35), transparent 38%),
+      radial-gradient(circle at 85% 18%, rgba(78,205,196,0.30), transparent 40%),
+      radial-gradient(circle at 50% 100%, rgba(255,107,157,0.25), transparent 50%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+    background-attachment:fixed;
+    user-select:none; -webkit-user-select:none;
+    touch-action:manipulation;
+  }
+
+  #app {
+    height:100dvh;
+    width:100vw;
+    display:flex;
+    flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 14px);
+    max-width:540px;
+    margin:0 auto;
+    position:relative;
+  }
+
+  /* floating background blobs */
+  .blob { position:fixed; border-radius:50%; filter:blur(2px); opacity:0.18; z-index:0; animation:float 9s ease-in-out infinite; }
+  .blob.b1 { width:120px; height:120px; background:var(--c-blue);   top:30%; left:-30px; animation-delay:0s; }
+  .blob.b2 { width:90px;  height:90px;  background:var(--c-green);  bottom:18%; right:-20px; animation-delay:2s; }
+  .blob.b3 { width:70px;  height:70px;  background:var(--c-purple); top:62%; left:20%; animation-delay:4s; }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-22px)} }
+
+  /* ---------- Top bar ---------- */
+  header {
+    display:flex; align-items:center; justify-content:space-between;
+    gap:10px; z-index:2;
+  }
+  .stars {
+    display:flex; align-items:center; gap:6px;
+    background:#fff; border-radius:999px; padding:8px 16px;
+    box-shadow:var(--shadow-soft);
+    font-family:'Baloo 2'; font-weight:800; font-size:20px;
+  }
+  .stars .ico { font-size:22px; }
+  .iconbtn {
+    width:48px; height:48px; border:none; border-radius:18px;
+    background:#fff; box-shadow:var(--shadow-soft);
+    font-size:22px; cursor:pointer; display:grid; place-items:center;
+    transition:transform .12s;
+  }
+  .iconbtn:active { transform:scale(0.9); }
+
+  /* ---------- Prompt ---------- */
+  .prompt {
+    text-align:center; z-index:2; margin-top:8px;
+  }
+  .prompt .tap-hint { font-size:15px; opacity:0.65; font-weight:600; letter-spacing:.5px; }
+  .prompt h1 {
+    font-family:'Baloo 2'; font-weight:800;
+    font-size:clamp(28px, 8vw, 40px); line-height:1.1; margin-top:2px;
+    display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;
+  }
+  .prompt .target {
+    cursor:pointer; padding:2px 4px; border-radius:14px;
+    transition:transform .12s; display:inline-flex; align-items:center; gap:8px;
+  }
+  .prompt .target:active { transform:scale(0.92); }
+  .speaker { font-size:0.7em; opacity:0.7; }
+
+  /* ---------- Game board ---------- */
+  .board {
+    flex:1; z-index:2;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+    padding:18px 2px;
+    align-content:center;
+  }
+  .board.cols-3 { grid-template-columns:1fr 1fr 1fr; }
+
+  .tile {
+    position:relative;
+    aspect-ratio:1/1;
+    border:none; cursor:pointer; background:transparent;
+    display:grid; place-items:center;
+    animation:pop-in .4s cubic-bezier(.34,1.56,.64,1) backwards;
+    transition:transform .12s;
+  }
+  .tile:active { transform:scale(0.93); }
+  @keyframes pop-in { from{opacity:0; transform:scale(0.4) rotate(-8deg)} to{opacity:1; transform:scale(1)} }
+
+  .tile svg { width:80%; height:80%; filter:drop-shadow(0 6px 0 rgba(0,0,0,0.13)); }
+
+  .tile.correct { animation:correct-bounce .6s ease; }
+  @keyframes correct-bounce {
+    0%{transform:scale(1)} 30%{transform:scale(1.25) rotate(6deg)}
+    60%{transform:scale(0.95) rotate(-4deg)} 100%{transform:scale(1)}
+  }
+  .tile.wrong { animation:shake .4s ease; }
+  @keyframes shake {
+    0%,100%{transform:translateX(0)} 20%{transform:translateX(-10px)}
+    40%{transform:translateX(10px)} 60%{transform:translateX(-7px)} 80%{transform:translateX(7px)}
+  }
+  .tile.fade { animation:fade-out .35s ease forwards; }
+  @keyframes fade-out { to{opacity:0; transform:scale(0.5)} }
+
+  /* ---------- Mode switch ---------- */
+  .modes {
+    display:flex; gap:8px; justify-content:center; z-index:2; padding-bottom:4px;
+  }
+  .mode {
+    border:none; border-radius:16px; padding:10px 16px;
+    font-family:'Baloo 2'; font-weight:700; font-size:15px;
+    background:#fff; color:var(--ink); box-shadow:var(--shadow-soft);
+    cursor:pointer; transition:transform .12s, background .2s;
+    display:flex; align-items:center; gap:6px;
+  }
+  .mode.active { background:var(--pop); color:#fff; }
+  .mode:active { transform:scale(0.94); }
+
+  /* ---------- Celebration overlay ---------- */
+  .celebrate {
+    position:fixed; inset:0; z-index:50; display:none;
+    place-items:center; pointer-events:none;
+  }
+  .celebrate.show { display:grid; }
+  .badge {
+    background:#fff; border-radius:36px; padding:34px 40px; text-align:center;
+    box-shadow:0 20px 60px rgba(0,0,0,0.25); pointer-events:auto;
+    animation:pop-in .5s cubic-bezier(.34,1.56,.64,1);
+    max-width:80vw;
+  }
+  .badge .big { font-size:80px; line-height:1; animation:wiggle 1s ease infinite; }
+  @keyframes wiggle { 0%,100%{transform:rotate(-8deg)} 50%{transform:rotate(8deg)} }
+  .badge h2 { font-family:'Baloo 2'; font-weight:800; font-size:34px; margin:14px 0 6px; color:var(--pop); }
+  .badge p { font-weight:600; opacity:0.7; font-size:18px; margin-bottom:20px; }
+  .playbtn {
+    border:none; border-radius:999px; padding:16px 34px;
+    font-family:'Baloo 2'; font-weight:800; font-size:22px; color:#fff;
+    background:var(--good); box-shadow:0 6px 0 rgba(0,0,0,0.18); cursor:pointer;
+  }
+  .playbtn:active { transform:translateY(3px); box-shadow:0 3px 0 rgba(0,0,0,0.18); }
+
+  .confetti { position:fixed; top:-20px; width:14px; height:14px; z-index:49; border-radius:3px; pointer-events:none; }
+</style>
+</head>
+<body>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+
+<div id="app">
+  <header>
+    <div class="stars"><span class="ico">⭐</span><span id="starCount">0</span></div>
+    <button class="iconbtn" id="soundBtn" title="Sound">🔊</button>
+  </header>
+
+  <div class="prompt">
+    <div class="tap-hint">tap the picture to hear it again</div>
+    <h1>Find the <span class="target" id="target"></span></h1>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <div class="modes">
+    <button class="mode active" data-mode="color">🎨 Colors</button>
+    <button class="mode" data-mode="shape">🔷 Shapes</button>
+  </div>
+</div>
+
+<div class="celebrate" id="celebrate">
+  <div class="badge">
+    <div class="big" id="badgeEmoji">🏆</div>
+    <h2 id="badgeTitle">Great job!</h2>
+    <p id="badgeText">You found 5 in a row!</p>
+    <button class="playbtn" id="playAgain">Play more ▶</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const COLORS = [
+    { name:'red',    var:'--c-red' },
+    { name:'blue',   var:'--c-blue' },
+    { name:'green',  var:'--c-green' },
+    { name:'yellow', var:'--c-yellow' },
+    { name:'purple', var:'--c-purple' },
+    { name:'orange', var:'--c-orange' },
+  ];
+
+  // SVG path/markup for each shape, drawn in a 100x100 viewBox.
+  const SHAPES = {
+    circle:   '<circle cx="50" cy="50" r="44" />',
+    square:   '<rect x="8" y="8" width="84" height="84" rx="10" />',
+    triangle: '<polygon points="50,8 92,90 8,90" />',
+    star:     '<polygon points="50,6 61,38 95,38 67,59 78,92 50,72 22,92 33,59 5,38 39,38" />',
+    heart:    '<path d="M50 88 C12 60 8 33 28 22 C40 15 50 24 50 32 C50 24 60 15 72 22 C92 33 88 60 50 88 Z" />',
+    diamond:  '<polygon points="50,6 92,50 50,94 8,50" />',
+  };
+  const SHAPE_NAMES = Object.keys(SHAPES);
+
+  const state = {
+    mode: 'color',
+    streak: 0,
+    stars: parseInt(localStorage.getItem('sf_stars')||'0', 10),
+    sound: true,
+    answer: null,
+    locked: false,
+  };
+
+  const $ = id => document.getElementById(id);
+  const board = $('board');
+  const targetEl = $('target');
+  const starCount = $('starCount');
+  starCount.textContent = state.stars;
+
+  /* ---------- Audio: speech + simple tones ---------- */
+  let voice = null;
+  function pickVoice(){
+    const vs = speechSynthesis.getVoices();
+    voice = vs.find(v=>/en/i.test(v.lang) && /female|samantha|karen|zira|google us/i.test(v.name))
+         || vs.find(v=>/en/i.test(v.lang)) || vs[0] || null;
+  }
+  if ('speechSynthesis' in window){
+    pickVoice();
+    speechSynthesis.onvoiceschanged = pickVoice;
+  }
+  function say(text){
+    if(!state.sound || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    if(voice) u.voice = voice;
+    u.rate = 0.92; u.pitch = 1.25; u.volume = 1;
+    speechSynthesis.speak(u);
+  }
+
+  let actx = null;
+  function tone(freq, dur, type, when){
+    if(!state.sound) return;
+    try{
+      actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type||'sine'; o.frequency.value = freq;
+      o.connect(g); g.connect(actx.destination);
+      const t = actx.currentTime + (when||0);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+      o.start(t); o.stop(t+dur);
+    }catch(e){}
+  }
+  function happySound(){ [523,659,784,1047].forEach((f,i)=>tone(f,0.18,'triangle',i*0.09)); }
+  function buzzSound(){ tone(180,0.18,'sawtooth',0); tone(140,0.2,'sawtooth',0.1); }
+
+  /* ---------- Build a shape SVG ---------- */
+  function shapeSVG(shapeName, colorVar){
+    const fill = getComputedStyle(document.documentElement).getPropertyValue(colorVar).trim();
+    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <g fill="${fill}">${SHAPES[shapeName]}</g></svg>`;
+  }
+
+  function shuffle(a){ const x=a.slice(); for(let i=x.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[x[i],x[j]]=[x[j],x[i]];} return x; }
+
+  /* ---------- Round generator ---------- */
+  function newRound(){
+    state.locked = false;
+    board.innerHTML = '';
+
+    let options, answerIndex, label, speakText;
+
+    if(state.mode === 'color'){
+      const chosen = shuffle(COLORS).slice(0,4);
+      answerIndex = Math.random()*4|0;
+      const ans = chosen[answerIndex];
+      // each tile: same shape (circle) so only color varies
+      options = chosen.map(c => ({ shape:'circle', colorVar:c.var, name:c.name }));
+      label = ans.name;
+      speakText = 'Find the ' + ans.name;
+      board.classList.remove('cols-3');
+      // color the prompt word itself
+      const cssColor = getComputedStyle(document.documentElement).getPropertyValue(ans.var).trim();
+      targetEl.innerHTML = `<span style="color:${cssColor}">${ans.name}</span> <span class="speaker">🔊</span>`;
+    } else {
+      const chosenShapes = shuffle(SHAPE_NAMES).slice(0,4);
+      answerIndex = Math.random()*4|0;
+      const ansShape = chosenShapes[answerIndex];
+      // give each a friendly varied color but the SHAPE is what matters
+      const palette = shuffle(COLORS);
+      options = chosenShapes.map((s,i) => ({ shape:s, colorVar:palette[i%palette.length].var, name:s }));
+      label = ansShape;
+      speakText = 'Find the ' + ansShape;
+      board.classList.remove('cols-3');
+      targetEl.innerHTML = `<span style="color:var(--pop)">${ansShape}</span> <span class="speaker">🔊</span>`;
+    }
+
+    state.answer = options[answerIndex].name;
+
+    options.forEach((opt, i) => {
+      const tile = document.createElement('button');
+      tile.className = 'tile';
+      tile.style.animationDelay = (i*0.07)+'s';
+      tile.innerHTML = shapeSVG(opt.shape, opt.colorVar);
+      tile.addEventListener('click', () => choose(tile, opt.name));
+      board.appendChild(tile);
+    });
+
+    setTimeout(()=>say(speakText), 350);
+  }
+
+  /* ---------- Answer handling ---------- */
+  function choose(tile, name){
+    if(state.locked) return;
+
+    if(name === state.answer){
+      state.locked = true;
+      tile.classList.add('correct');
+      happySound();
+      say(pick(['Yay!','Great job!','You did it!','Awesome!','Wow!']));
+      addStar();
+      state.streak++;
+
+      // gently fade the wrong ones
+      [...board.children].forEach(t => { if(t!==tile) t.classList.add('fade'); });
+
+      if(state.streak % 5 === 0){
+        setTimeout(celebrate, 800);
+      } else {
+        setTimeout(newRound, 950);
+      }
+    } else {
+      // wrong: shake, encourage, let them try again (no penalty for little kids)
+      tile.classList.add('wrong');
+      buzzSound();
+      say(pick(['Try again!','Almost!','Not that one','Keep trying!']));
+      setTimeout(()=>tile.classList.remove('wrong'), 450);
+    }
+  }
+
+  function pick(arr){ return arr[Math.random()*arr.length|0]; }
+
+  function addStar(){
+    state.stars++;
+    localStorage.setItem('sf_stars', state.stars);
+    starCount.textContent = state.stars;
+    starCount.parentElement.animate(
+      [{transform:'scale(1)'},{transform:'scale(1.3)'},{transform:'scale(1)'}],
+      {duration:400, easing:'ease'}
+    );
+  }
+
+  /* ---------- Celebration ---------- */
+  const celebrateEl = $('celebrate');
+  function celebrate(){
+    $('badgeEmoji').textContent = pick(['🏆','🎉','🌟','🎈','🦄','🚀']);
+    $('badgeTitle').textContent = pick(['Amazing!','Superstar!','Wow!','Brilliant!']);
+    $('badgeText').textContent = 'You found ' + state.streak + ' in a row!';
+    celebrateEl.classList.add('show');
+    happySound();
+    say('Amazing! You are a superstar!');
+    burstConfetti();
+  }
+  $('playAgain').addEventListener('click', ()=>{
+    celebrateEl.classList.remove('show');
+    newRound();
+  });
+
+  function burstConfetti(){
+    const colors = ['#FF5E5B','#3D8BFD','#43C66B','#FFC93C','#9B6BFF','#FF8C42'];
+    for(let i=0;i<40;i++){
+      const c = document.createElement('div');
+      c.className='confetti';
+      c.style.left = Math.random()*100 + 'vw';
+      c.style.background = colors[i%colors.length];
+      c.style.borderRadius = Math.random()>0.5 ? '50%' : '3px';
+      document.body.appendChild(c);
+      const dur = 1800 + Math.random()*1200;
+      c.animate([
+        {transform:`translateY(0) rotate(0deg)`, opacity:1},
+        {transform:`translateY(110vh) rotate(${720*(Math.random()>0.5?1:-1)}deg)`, opacity:1}
+      ], {duration:dur, easing:'cubic-bezier(.3,.6,.5,1)'});
+      setTimeout(()=>c.remove(), dur);
+    }
+  }
+
+  /* ---------- Controls ---------- */
+  document.querySelectorAll('.mode').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.mode').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      state.mode = btn.dataset.mode;
+      state.streak = 0;
+      newRound();
+    });
+  });
+
+  $('soundBtn').addEventListener('click', ()=>{
+    state.sound = !state.sound;
+    $('soundBtn').textContent = state.sound ? '🔊' : '🔇';
+    if(state.sound) say('Sound on');
+  });
+
+  targetEl.addEventListener('click', ()=>{
+    const word = state.answer;
+    say('Find the ' + word);
+  });
+
+  // First tap anywhere unlocks audio on mobile, then start.
+  function boot(){
+    try{ actx = actx || new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
+    newRound();
+    window.removeEventListener('pointerdown', boot);
+  }
+  window.addEventListener('pointerdown', boot, {once:true});
+
+  // also start visually right away (audio will kick in on first tap)
+  newRound();
+})();
+</script>
+</body>
+</html>
